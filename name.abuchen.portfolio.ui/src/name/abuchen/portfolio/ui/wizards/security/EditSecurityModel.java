@@ -16,6 +16,10 @@ import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.model.SecurityProperty;
 import name.abuchen.portfolio.model.Taxonomy;
 import name.abuchen.portfolio.model.Taxonomy.Visitor;
+import name.abuchen.portfolio.model.TaxonomyTemplate;
+import name.abuchen.portfolio.model.bullion.BullionItem;
+import name.abuchen.portfolio.model.bullion.BullionType;
+import name.abuchen.portfolio.model.bullion.PreciousMetal;
 import name.abuchen.portfolio.online.QuoteFeed;
 import name.abuchen.portfolio.ui.util.BindingHelper;
 
@@ -47,6 +51,12 @@ import name.abuchen.portfolio.ui.util.BindingHelper;
             this.security = security;
             this.elements = taxonomy.getRoot().getTreeElements();
 
+            reloadLinks();
+        }
+
+        public void reloadLinks()
+        {
+            links.clear();
             taxonomy.foreach(new Visitor()
             {
                 @Override
@@ -244,6 +254,13 @@ import name.abuchen.portfolio.ui.util.BindingHelper;
         this.latestFeedURL = security.getLatestFeedURL();
         this.isRetired = security.isRetired();
 
+        if (client != null && BullionItem.isBullionSecurity(security))
+        {
+            PreciousMetal metal = BullionItem.getBullionMetal(security);
+            BullionType type = BullionItem.getBullionType(security);
+            BullionItem.autoAssignTaxonomies(client, security, metal, type);
+        }
+
         for (Taxonomy taxonomy : client.getTaxonomies())
             this.taxonomies.add(new TaxonomyDesignation(taxonomy, security));
 
@@ -438,6 +455,50 @@ import name.abuchen.portfolio.ui.util.BindingHelper;
     public List<TaxonomyDesignation> getDesignations()
     {
         return taxonomies;
+    }
+
+    public void initDefaultTaxonomies()
+    {
+        Client client = getClient();
+        if (client == null)
+            return;
+
+        TaxonomyTemplate acTemplate = TaxonomyTemplate.byId("assetclasses"); //$NON-NLS-1$
+        if (acTemplate != null && !hasTaxonomy("assetclasses")) //$NON-NLS-1$
+        {
+            Taxonomy t = acTemplate.build();
+            client.addTaxonomy(t);
+            taxonomies.add(new TaxonomyDesignation(t, security));
+        }
+
+        TaxonomyTemplate stTemplate = TaxonomyTemplate.byId("security-type"); //$NON-NLS-1$
+        if (stTemplate != null && !hasTaxonomy("security-type")) //$NON-NLS-1$
+        {
+            Taxonomy t = stTemplate.build();
+            client.addTaxonomy(t);
+            taxonomies.add(new TaxonomyDesignation(t, security));
+        }
+
+        if (BullionItem.isBullionSecurity(security))
+        {
+            PreciousMetal metal = BullionItem.getBullionMetal(security);
+            BullionType type = BullionItem.getBullionType(security);
+            BullionItem.autoAssignTaxonomies(client, security, metal, type);
+            for (TaxonomyDesignation designation : taxonomies)
+                designation.reloadLinks();
+        }
+    }
+
+    private boolean hasTaxonomy(String templateId)
+    {
+        for (TaxonomyDesignation d : taxonomies)
+        {
+            Taxonomy t = d.getTaxonomy();
+            if (templateId.equalsIgnoreCase(t.getId())
+                            || (t.getRoot() != null && templateId.equalsIgnoreCase(t.getRoot().getKey())))
+                return true;
+        }
+        return false;
     }
 
     public List<AttributeDesignation> getAttributes()

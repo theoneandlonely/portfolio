@@ -52,6 +52,7 @@ import name.abuchen.portfolio.ui.Messages;
 import name.abuchen.portfolio.ui.PortfolioPlugin;
 import name.abuchen.portfolio.ui.UIConstants;
 import name.abuchen.portfolio.ui.dialogs.ListSelectionDialog;
+import name.abuchen.portfolio.ui.dialogs.bullion.NewBullionDialog;
 import name.abuchen.portfolio.ui.editor.AbstractFinanceView;
 import name.abuchen.portfolio.ui.editor.DomainElement;
 import name.abuchen.portfolio.ui.editor.PortfolioPart;
@@ -87,6 +88,9 @@ public class NewDomainElementHandler
                 break;
             case CRYPTO_CURRENCY:
                 portfolioPart.get().getCurrentView().ifPresent(this::createNewCryptocurrency);
+                break;
+            case BULLION:
+                portfolioPart.get().getCurrentView().ifPresent(this::createNewBullion);
                 break;
             case EXCHANGE_RATE:
                 portfolioPart.get().getCurrentView().ifPresent(this::createNewExchangeRate);
@@ -189,6 +193,17 @@ public class NewDomainElementHandler
         {
             PortfolioPlugin.log(e);
             MessageDialog.openError(Display.getDefault().getActiveShell(), Messages.LabelError, e.getMessage());
+        }
+    }
+
+    private void createNewBullion(AbstractFinanceView view)
+    {
+        NewBullionDialog dialog = new NewBullionDialog(Display.getDefault().getActiveShell(), view.getClient());
+        if (dialog.open() == Window.OK)
+        {
+            Security newSecurity = dialog.getSecurity();
+            if (newSecurity != null)
+                openEditDialog(view, newSecurity);
         }
     }
 

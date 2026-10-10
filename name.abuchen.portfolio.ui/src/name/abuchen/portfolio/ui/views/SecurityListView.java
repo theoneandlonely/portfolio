@@ -85,6 +85,10 @@ public class SecurityListView extends AbstractFinanceView
                             UIConstants.Command.NEW_DOMAIN_ELEMENT, UIConstants.Parameter.TYPE,
                             DomainElement.CRYPTO_CURRENCY.name()));
 
+            manager.add(CommandAction.forCommand(getContext(), DomainElement.BULLION.getPaletteLabel(),
+                            UIConstants.Command.NEW_DOMAIN_ELEMENT, UIConstants.Parameter.TYPE,
+                            DomainElement.BULLION.name()));
+
             manager.add(CommandAction.forCommand(getContext(), DomainElement.EXCHANGE_RATE.getPaletteLabel(),
                             UIConstants.Command.NEW_DOMAIN_ELEMENT, UIConstants.Parameter.TYPE,
                             DomainElement.EXCHANGE_RATE.name()));

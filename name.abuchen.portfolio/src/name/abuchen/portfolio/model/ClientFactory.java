@@ -80,6 +80,9 @@ import name.abuchen.portfolio.model.AttributeType.ImageConverter;
 import name.abuchen.portfolio.model.Classification.Assignment;
 import name.abuchen.portfolio.model.PortfolioTransaction.Type;
 import name.abuchen.portfolio.model.Transaction.Unit;
+import name.abuchen.portfolio.model.bullion.BullionItem;
+import name.abuchen.portfolio.model.bullion.BullionType;
+import name.abuchen.portfolio.model.bullion.PreciousMetal;
 import name.abuchen.portfolio.money.CurrencyUnit;
 import name.abuchen.portfolio.money.Money;
 import name.abuchen.portfolio.money.Values;
@@ -779,7 +782,7 @@ public class ClientFactory
             return body;
     }
 
-    /* package */ static void upgradeModel(Client client)
+    public static void upgradeModel(Client client)
     {
         client.doPostLoadInitialization();
 
@@ -971,6 +974,111 @@ public class ClientFactory
             default:
                 break;
         }
+
+        ensureBullionTaxonomies(client);
+    }
+
+    private static void ensureBullionTaxonomies(Client client)
+    {
+        // 1. If client has no taxonomies but has bullion securities, add default taxonomies
+        boolean hasBullion = client.getSecurities().stream().anyMatch(BullionItem::isBullionSecurity);
+        if (client.getTaxonomies().isEmpty() && hasBullion)
+        {
+            TaxonomyTemplate acTemplate = TaxonomyTemplate.byId("assetclasses"); //$NON-NLS-1$
+            if (acTemplate != null)
+                client.addTaxonomy(acTemplate.build());
+
+            TaxonomyTemplate stTemplate = TaxonomyTemplate.byId("security-type"); //$NON-NLS-1$
+            if (stTemplate != null)
+                client.addTaxonomy(stTemplate.build());
+        }
+
+        // 2. Ensure BULLION and Bullion exist in respective taxonomies
+        for (Taxonomy taxonomy : client.getTaxonomies())
+        {
+            String rootKey = taxonomy.getRoot() != null ? taxonomy.getRoot().getKey() : null;
+            String taxId = taxonomy.getId();
+            String taxName = taxonomy.getName();
+
+            boolean isAssetClasses = "assetclasses".equalsIgnoreCase(taxId) //$NON-NLS-1$
+                            || "assetclasses".equalsIgnoreCase(rootKey) //$NON-NLS-1$
+                            || (TaxonomyTemplate.byId("assetclasses") != null //$NON-NLS-1$
+                                            && TaxonomyTemplate.byId("assetclasses").getName().equalsIgnoreCase(taxName)); //$NON-NLS-1$
+
+            if (isAssetClasses)
+            {
+                Classification bullion = findClassificationByKeyOrName(taxonomy, "BULLION", Messages.LabelBullionAssetClass); //$NON-NLS-1$
+                if (bullion == null)
+                {
+                    bullion = new Classification(taxonomy.getRoot(), UUID.randomUUID().toString(),
+                                    Messages.LabelBullionAssetClass, "#d4af37"); //$NON-NLS-1$
+                    bullion.setKey("BULLION"); //$NON-NLS-1$
+                    taxonomy.getRoot().addChild(bullion);
+                }
+
+                ensureChildClassification(bullion, "BULLION_GOLD", Messages.LabelMetalGold, "#ffd700"); //$NON-NLS-1$ //$NON-NLS-2$
+                ensureChildClassification(bullion, "BULLION_SILVER", Messages.LabelMetalSilver, "#c0c0c0"); //$NON-NLS-1$ //$NON-NLS-2$
+                ensureChildClassification(bullion, "BULLION_PLATINUM", Messages.LabelMetalPlatinum, "#e5e4e2"); //$NON-NLS-1$ //$NON-NLS-2$
+                ensureChildClassification(bullion, "BULLION_PALLADIUM", Messages.LabelMetalPalladium, "#ced0dd"); //$NON-NLS-1$ //$NON-NLS-2$
+            }
+
+            boolean isSecurityType = "security-type".equalsIgnoreCase(taxId) //$NON-NLS-1$
+                            || "security-type".equalsIgnoreCase(rootKey) //$NON-NLS-1$
+                            || (TaxonomyTemplate.byId("security-type") != null //$NON-NLS-1$
+                                            && TaxonomyTemplate.byId("security-type").getName().equalsIgnoreCase(taxName)); //$NON-NLS-1$
+
+            if (isSecurityType)
+            {
+                Classification bullion = findClassificationByKeyOrName(taxonomy, "Bullion", Messages.LabelBullion); //$NON-NLS-1$
+                if (bullion == null)
+                {
+                    bullion = new Classification(taxonomy.getRoot(), UUID.randomUUID().toString(),
+                                    Messages.LabelBullion, "#ffd700"); //$NON-NLS-1$
+                    bullion.setKey("Bullion"); //$NON-NLS-1$
+                    taxonomy.getRoot().addChild(bullion);
+                }
+
+                ensureChildClassification(bullion, "BullionCoin", Messages.LabelBullionTypeCoin, "#ffd700"); //$NON-NLS-1$ //$NON-NLS-2$
+                ensureChildClassification(bullion, "BullionBar", Messages.LabelBullionTypeBar, "#daa520"); //$NON-NLS-1$ //$NON-NLS-2$
+            }
+        }
+
+        // 3. Auto-assign any unassigned bullion securities
+        for (Security security : client.getSecurities())
+        {
+            if (BullionItem.isBullionSecurity(security))
+            {
+                PreciousMetal metal = BullionItem.getBullionMetal(security);
+                BullionType type = BullionItem.getBullionType(security);
+                BullionItem.autoAssignTaxonomies(client, security, metal, type);
+            }
+        }
+    }
+
+    private static Classification findClassificationByKeyOrName(Taxonomy taxonomy, String key, String name)
+    {
+        for (Classification c : taxonomy.getAllClassifications())
+        {
+            if (key.equalsIgnoreCase(c.getKey()) || key.equalsIgnoreCase(c.getId()))
+                return c;
+            if (name != null && name.equalsIgnoreCase(c.getName()))
+                return c;
+        }
+        return null;
+    }
+
+    private static void ensureChildClassification(Classification parent, String key, String defaultName, String color)
+    {
+        for (Classification child : parent.getChildren())
+        {
+            if (key.equalsIgnoreCase(child.getKey()) || key.equalsIgnoreCase(child.getId()))
+                return;
+            if (defaultName != null && defaultName.equalsIgnoreCase(child.getName()))
+                return;
+        }
+        Classification child = new Classification(parent, UUID.randomUUID().toString(), defaultName, color);
+        child.setKey(key);
+        parent.addChild(child);
     }
 
     private static void fixAssetClassTypes(Client client)

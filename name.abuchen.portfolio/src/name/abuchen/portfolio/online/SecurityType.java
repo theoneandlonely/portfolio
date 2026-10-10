@@ -41,6 +41,7 @@ public class SecurityType
         typeMap.put("reit", Messages.LabelSearchReit);
         typeMap.put("warrant", Messages.LabelSearchWarrant);
         typeMap.put("commodity", Messages.LabelCommodity);
+        typeMap.put("bullion", Messages.LabelBullion);
     }
 
     private SecurityType()

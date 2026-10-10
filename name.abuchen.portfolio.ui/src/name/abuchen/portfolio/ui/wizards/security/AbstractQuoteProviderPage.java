@@ -36,11 +36,13 @@ import org.eclipse.swt.widgets.Text;
 
 import name.abuchen.portfolio.model.Exchange;
 import name.abuchen.portfolio.model.Security;
+import name.abuchen.portfolio.model.bullion.PreciousMetal;
 import name.abuchen.portfolio.online.QuoteFeed;
 import name.abuchen.portfolio.online.impl.AlphavantageQuoteFeed;
 import name.abuchen.portfolio.online.impl.BinanceFuturesUsdsMarginedQuoteFeed;
 import name.abuchen.portfolio.online.impl.BinanceQuoteFeed;
 import name.abuchen.portfolio.online.impl.BitfinexQuoteFeed;
+import name.abuchen.portfolio.online.impl.BullionQuoteFeed;
 import name.abuchen.portfolio.online.impl.CSQuoteFeed;
 import name.abuchen.portfolio.online.impl.CoinGeckoQuoteFeed;
 import name.abuchen.portfolio.online.impl.ECBDataPortalQuoteFeed;
@@ -226,7 +228,8 @@ public abstract class AbstractQuoteProviderPage extends AbstractPage
                             && (feed.getId().startsWith(YAHOO) //
                                             || feed.getId().equals(PortfolioPerformanceFeed.ID) //
                                             || feed.getId().equals(LeewayQuoteFeed.ID) //
-                                            || feed.getId().equals(TwelveDataQuoteFeed.ID)))
+                                            || feed.getId().equals(TwelveDataQuoteFeed.ID) //
+                                            || feed.getId().equals(BullionQuoteFeed.ID)))
             {
                 setStatus(MessageFormat.format(Messages.MsgCheckMissingTickerSymbol, getTitle()));
             }
@@ -359,7 +362,8 @@ public abstract class AbstractQuoteProviderPage extends AbstractPage
                         || feed.getId().equals(EurostatHICPQuoteFeed.ID) //
                         || feed.getId().equals(LeewayQuoteFeed.ID) //
                         || feed.getId().equals(TwelveDataQuoteFeed.ID) //
-                        || feed.getId().equals(ECBDataPortalQuoteFeed.ID)))
+                        || feed.getId().equals(ECBDataPortalQuoteFeed.ID) //
+                        || feed.getId().equals(BullionQuoteFeed.ID)))
         {
             if (hasTickerOverrideOption() && !isTickerOverrideEnabled())
             {
@@ -508,7 +512,8 @@ public abstract class AbstractQuoteProviderPage extends AbstractPage
                                         || feed.getId().equals(EurostatHICPQuoteFeed.ID) //
                                         || feed.getId().equals(ECBDataPortalQuoteFeed.ID) //
                                         || feed.getId().equals(LeewayQuoteFeed.ID) //
-                                        || feed.getId().equals(TwelveDataQuoteFeed.ID));
+                                        || feed.getId().equals(TwelveDataQuoteFeed.ID) //
+                                        || feed.getId().equals(BullionQuoteFeed.ID));
 
         boolean feedURL = feed != null && feed.getId() != null && //
                         (feed.getId().equals(HTMLTableQuoteFeed.ID) //
@@ -608,7 +613,10 @@ public abstract class AbstractQuoteProviderPage extends AbstractPage
 
         if (dropDown)
         {
-            labelDetailData.setText(Messages.LabelExchange);
+            if (feed != null && BullionQuoteFeed.ID.equals(feed.getId()))
+                labelDetailData.setText(Messages.BullionDialogGroupMetal);
+            else
+                labelDetailData.setText(Messages.LabelExchange);
 
             comboExchange = new ComboViewer(grpQuoteFeed, SWT.READ_ONLY);
             comboExchange.setContentProvider(ArrayContentProvider.getInstance());
@@ -903,7 +911,8 @@ public abstract class AbstractQuoteProviderPage extends AbstractPage
                                         || feed.getId().equals(LeewayQuoteFeed.ID) //
                                         || feed.getId().equals(TwelveDataQuoteFeed.ID) //
                                         || feed.getId().equals(EurostatHICPQuoteFeed.ID) //
-                                        || feed.getId().equals(ECBDataPortalQuoteFeed.ID)))
+                                        || feed.getId().equals(ECBDataPortalQuoteFeed.ID) //
+                                        || feed.getId().equals(BullionQuoteFeed.ID)))
         {
             updateExchangesDropdown(feed);
         }
@@ -1065,6 +1074,23 @@ public abstract class AbstractQuoteProviderPage extends AbstractPage
                 exchangeSelected = true;
             }
 
+            if (!exchangeSelected && BullionQuoteFeed.ID.equals(feed.getId()))
+            {
+                PreciousMetal m = PreciousMetal.ofTicker(previousExchangeId);
+                if (m != null)
+                {
+                    for (Exchange e : exchanges)
+                    {
+                        if (Objects.equals(e.getId(), m.getYahooSpotTicker()))
+                        {
+                            comboExchange.setSelection(new StructuredSelection(e));
+                            exchangeSelected = true;
+                            break;
+                        }
+                    }
+                }
+            }
+
             if (!exchangeSelected)
                 comboExchange.setSelection(StructuredSelection.EMPTY);
 
@@ -1072,7 +1098,8 @@ public abstract class AbstractQuoteProviderPage extends AbstractPage
                             (feed.getId().startsWith(YAHOO) //
                                             || feed.getId().equals(PortfolioPerformanceFeed.ID) //
                                             || feed.getId().equals(LeewayQuoteFeed.ID) //
-                                            || feed.getId().equals(TwelveDataQuoteFeed.ID)))
+                                            || feed.getId().equals(TwelveDataQuoteFeed.ID) //
+                                            || feed.getId().equals(BullionQuoteFeed.ID)))
             {
                 setStatus(MessageFormat.format(Messages.MsgCheckMissingTickerSymbol, getTitle()));
             }

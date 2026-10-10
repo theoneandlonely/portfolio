@@ -1394,6 +1394,30 @@ public class Messages extends NLS
     public static String SecurityMenuImportCSV;
     public static String SecurityMenuImportHTML;
     public static String SecurityMenuLabelNumberOfDecimalPlaces;
+    public static String BullionDialogCategoryAll;
+    public static String BullionDialogCategoryHistorical;
+    public static String BullionDialogCategoryModern;
+    public static String BullionDialogGroupCategory;
+    public static String BullionDialogGroupDetails;
+    public static String BullionDialogGroupMetal;
+    public static String BullionDialogGroupPricing;
+    public static String BullionDialogLabelBarSize;
+    public static String BullionDialogLabelCoin;
+    public static String BullionDialogLabelCoinCategory;
+    public static String BullionDialogLabelCurrency;
+    public static String BullionDialogLabelDenomination;
+    public static String BullionDialogLabelPricingSource;
+    public static String BullionDialogLabelPurity;
+    public static String BullionDialogLabelSeriesMotif;
+    public static String BullionDialogLabelUnit;
+    public static String BullionDialogLabelWeight;
+    public static String BullionDialogMessage;
+    public static String BullionDialogOptionBar;
+    public static String BullionDialogOptionCoin;
+    public static String BullionDialogOptionCustom;
+    public static String BullionDialogSeriesMotifNone;
+    public static String BullionDialogTitle;
+    public static String SecurityMenuNewBullion;
     public static String SecurityMenuNewCryptocurrency;
     public static String SecurityMenuNewCryptocurrencyMessage;
     public static String SecurityMenuNewExchangeRate;
@@ -1519,6 +1543,8 @@ public class Messages extends NLS
     public static String WatchlistNewLabel;
     public static String WatchlistRename;
     public static String Website;
+    public static String SecurityTaxonomyPage_MsgNoTaxonomies;
+    public static String SecurityTaxonomyPage_LinkCreateDefaultTaxonomies;
     public static String YearlyPerformanceHeatmapToolTip;
     static
     {

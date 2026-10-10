@@ -453,8 +453,29 @@ public class SecurityTaxonomyPage extends AbstractPage
         GridDataFactory.fillDefaults().align(SWT.FILL, SWT.CENTER).grab(true, false).applyTo(taxonomyPicker);
         GridLayoutFactory.fillDefaults().margins(0, 0).spacing(0, 0).applyTo(taxonomyPicker);
 
-        for (TaxonomyDesignation designation : model.getDesignations())
-            createTaxonomySection(taxonomyPicker, designation);
+        if (model.getDesignations().isEmpty())
+        {
+            Composite emptyComposite = new Composite(taxonomyPicker, SWT.NONE);
+            GridLayoutFactory.fillDefaults().margins(10, 10).applyTo(emptyComposite);
+            GridDataFactory.fillDefaults().grab(true, true).applyTo(emptyComposite);
+
+            Label info = new Label(emptyComposite, SWT.WRAP);
+            info.setText(Messages.SecurityTaxonomyPage_MsgNoTaxonomies);
+            GridDataFactory.fillDefaults().grab(true, false).applyTo(info);
+
+            Link createDefaults = new Link(emptyComposite, SWT.UNDERLINE_LINK);
+            createDefaults.setText("<a>" + Messages.SecurityTaxonomyPage_LinkCreateDefaultTaxonomies + "</a>"); //$NON-NLS-1$ //$NON-NLS-2$
+            GridDataFactory.fillDefaults().indent(0, 10).applyTo(createDefaults);
+            createDefaults.addSelectionListener(SelectionListener.widgetSelectedAdapter(e -> {
+                model.initDefaultTaxonomies();
+                recreateTaxonomyPicker(taxonomyPicker);
+            }));
+        }
+        else
+        {
+            for (TaxonomyDesignation designation : model.getDesignations())
+                createTaxonomySection(taxonomyPicker, designation);
+        }
 
         scrolledComposite.setMinSize(container.computeSize(SWT.DEFAULT, SWT.DEFAULT));
     }

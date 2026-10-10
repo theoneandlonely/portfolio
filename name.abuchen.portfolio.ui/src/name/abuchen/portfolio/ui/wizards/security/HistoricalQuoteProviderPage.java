@@ -33,6 +33,7 @@ import name.abuchen.portfolio.online.impl.BinanceQuoteFeed;
 import name.abuchen.portfolio.online.impl.BinanceFuturesUsdsMarginedQuoteFeed;
 import name.abuchen.portfolio.online.impl.MEXCQuoteFeed;
 import name.abuchen.portfolio.online.impl.BitfinexQuoteFeed;
+import name.abuchen.portfolio.online.impl.BullionQuoteFeed;
 import name.abuchen.portfolio.online.impl.CoinGeckoQuoteFeed;
 import name.abuchen.portfolio.online.impl.EODHistoricalDataQuoteFeed;
 import name.abuchen.portfolio.online.impl.FinnhubQuoteFeed;
@@ -244,6 +245,8 @@ public class HistoricalQuoteProviderPage extends AbstractQuoteProviderPage
             return getFeed() + exchange.getId();
         else if (PortfolioPerformanceFeed.ID.equals(getFeed()))
             return PortfolioPerformanceFeed.ID + getModel().getTickerSymbol();
+        else if (BullionQuoteFeed.ID.equals(getFeed()))
+            return BullionQuoteFeed.ID + getModel().getTickerSymbol();
         else if (PortfolioReportQuoteFeed.ID.equals(getFeed()))
             return PortfolioReportQuoteFeed.ID + getModel().getCurrencyCode();
         else if (AlphavantageQuoteFeed.ID.equals(getFeed()))

@@ -350,7 +350,7 @@ public final class Navigation
             manager.add(new Separator());
 
             var elements = EnumSet.of(DomainElement.INVESTMENT_VEHICLE, DomainElement.CRYPTO_CURRENCY,
-                            DomainElement.CONSUMER_PRICE_INDEX, DomainElement.EXCHANGE_RATE);
+                            DomainElement.BULLION, DomainElement.CONSUMER_PRICE_INDEX, DomainElement.EXCHANGE_RATE);
 
             for (var element : elements)
             {
