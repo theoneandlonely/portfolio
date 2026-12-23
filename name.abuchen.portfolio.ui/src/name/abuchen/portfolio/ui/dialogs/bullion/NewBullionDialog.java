@@ -526,12 +526,18 @@ public class NewBullionDialog extends TitleAreaDialog
             int idx = comboCurrency.indexOf("EUR"); //$NON-NLS-1$
             if (idx >= 0)
                 comboCurrency.select(idx);
+            comboCurrency.setEnabled(false);
         }
         else if (pricing == BullionPricingOption.BULLION_FEED || pricing == BullionPricingOption.YAHOO_SPOT_USD)
         {
             int idx = comboCurrency.indexOf("USD"); //$NON-NLS-1$
             if (idx >= 0)
                 comboCurrency.select(idx);
+            comboCurrency.setEnabled(false);
+        }
+        else
+        {
+            comboCurrency.setEnabled(true);
         }
     }
 
@@ -550,6 +556,7 @@ public class NewBullionDialog extends TitleAreaDialog
         populateCoinNames();
         populateBarSizes();
         populatePricingSources();
+        onPricingSourceChanged();
         updateUI();
     }
 
