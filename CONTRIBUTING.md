@@ -42,7 +42,7 @@ Thanks for your interest in contributing! We welcome improvements of all sizes �
 Eclipse IDE is required for Portfolio Performance development as the application is built on Eclipse RCP (Rich Client Platform).
 
 **Prerequisites**
-- **Java 21** - Required minimum version ([Download from Azul](https://www.azul.com/downloads/))
+- **Java 25** - JDK for the Maven build and the bundled runtime; the code targets Java 21 ([Download from Azul](https://www.azul.com/downloads/))
 - **[Eclipse IDE for RCP and RAP Developers](https://www.eclipse.org/downloads/packages/)** - Download the RCP package
 
 **Plugins from the Eclipse Marketplace**
@@ -80,7 +80,7 @@ Note: depending on your Eclipse package, some of these may already be installed.
     - `name.abuchen.portfolio.datatransfer.ExtractorTestUtilities`
     - `name.abuchen.portfolio.junit.TestUtilities`
 - `Java` → `Installed JREs`
-  - Add Java 21 JDK
+  - Add a Java 21 JDK (the projects and launch configurations use the JavaSE-21 execution environment)
 
 **Project Setup**
 
@@ -110,7 +110,7 @@ Portfolio Performance is built on **Eclipse RCP (Rich Client Platform)** with an
 - **Eclipse RCP** - Rich Client Platform framework
 - **OSGi Bundles** - Modular plugin architecture with clear separation of concerns
 - **Maven + Tycho** - Eclipse-specific build system
-- **Java 21** - Minimum required version
+- **Java 21** - Language level of the code (bundles target JavaSE-21; the product ships a Java 25 runtime)
 - **Dependency Injection** - Jakarta annotations (@Inject, @PostConstruct, @PreDestroy)
 - **Event-driven communication** - E4 event broker + PropertyChangeSupport
 
@@ -152,44 +152,40 @@ name.abuchen.portfolio.ui.tests  # UI module tests
 Maven is used for CI/CD builds. Local development can use Eclipse or Maven.
 
 **Prerequisites:**
-- `JAVA_HOME` points to Java 21 JDK
-- Maven installed
+- `JAVA_HOME` points to a Java 25 JDK (as in CI)
+- No Maven installation needed: the [Maven Wrapper](https://maven.apache.org/wrapper/) downloads the pinned version on first use
+
+Run the commands from the repository root. On Windows, use `mvnw.cmd` instead of `./mvnw`. An installed `mvn` works too, but CI uses the pinned version.
 
 **Standard Build:**
 
 ```bash
-# Linux/macOS
-export MAVEN_OPTS="-Xmx4g"
-mvn -f portfolio-app/pom.xml clean verify
-
-# Windows
-set MAVEN_OPTS="-Xmx4g"
-mvn -f portfolio-app/pom.xml clean verify
+./mvnw -f portfolio-app/pom.xml clean verify
 ```
 
 **Build Core Module Only:**
 
 ```bash
-mvn -f portfolio-app/pom.xml clean compile \
+./mvnw -f portfolio-app/pom.xml clean compile \
   -pl :portfolio-target-definition,:name.abuchen.portfolio.pdfbox1,:name.abuchen.portfolio.pdfbox3,:name.abuchen.portfolio -am -amd
 ```
 
 **Run Core Tests:**
 
 ```bash
-mvn -f portfolio-app/pom.xml verify -o \
+./mvnw -f portfolio-app/pom.xml verify -o \
   -pl :portfolio-target-definition,:name.abuchen.portfolio.pdfbox1,:name.abuchen.portfolio.pdfbox3,:name.abuchen.portfolio,:name.abuchen.portfolio.junit,:name.abuchen.portfolio.tests -am -amd
 ```
 
 **Run Single Test Class:**
 
 ```bash
-mvn -f portfolio-app/pom.xml verify -o \
+./mvnw -f portfolio-app/pom.xml verify -o \
   -pl :portfolio-target-definition,:name.abuchen.portfolio.pdfbox1,:name.abuchen.portfolio.pdfbox3,:name.abuchen.portfolio,:name.abuchen.portfolio.junit,:name.abuchen.portfolio.tests -am -amd \
   -Dtest=<fully qualified test class name>
 ```
 
-You can use the profile `-Plocal-dev` for a faster locale build. However, keep in mind that this skips the translation bundles, checkstyle checks, and other checks.
+You can use the profile `-Plocal-dev` for a faster locale build. However, keep in mind that this skips the translation bundles, code coverage, and other checks.
 
 ## Contributing Code
 
@@ -352,6 +348,7 @@ Portfolio Performance is translated into multiple languages using POEditor.
 - Use [Source → Externalize Strings](https://help.eclipse.org/latest/topic/org.eclipse.jdt.doc.user/reference/ref-wizard-externalize-strings.htm) in Eclipse
 - Use [ResourceBundle Editor](https://marketplace.eclipse.org/content/resourcebundle-editor) for editing
 - Translate new labels to all languages using [DeepL](https://www.deepl.com)
+- Externalize and translate every user-visible string; mark non-visible literals with `//$NON-NLS-n$`, or `@SuppressWarnings("nls")` when there are many (details in [AGENTS.md](AGENTS.md))
 
 **Label Naming Conventions:**
 - `Label` - Short labels
@@ -397,7 +394,7 @@ See [Color Code Reference](#color-code-reference) for exact colors.
 Test regular expressions at [regex101.com](https://regex101.com/).
 
 **Best Practices:**
-- Match special characters (`äöüÄÖÜß`, circumflex, etc.) with `.` (dot) - PDF conversion varies
+- Match special characters (`äöüÄÖÜß`, accents, etc.) exactly as they appear in the sample text. Use `.` (dot) only for a character that is evidently broken in the sample (e.g. `�`) or that differs between samples of the same bank
 - Escape special regex characters: `$^{[(|)]}*+?\`
 - `.match(" ... ")` - Use anchors `^...$`
 - `.find(" ... ")` - Do NOT add anchors (added automatically)

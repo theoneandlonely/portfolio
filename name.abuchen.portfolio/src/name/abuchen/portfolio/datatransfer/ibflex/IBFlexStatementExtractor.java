@@ -10,6 +10,7 @@ import java.math.RoundingMode;
 import java.text.MessageFormat;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeFormatterBuilder;
@@ -56,6 +57,7 @@ import name.abuchen.portfolio.model.PortfolioTransaction;
 import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.model.Transaction;
 import name.abuchen.portfolio.model.Transaction.Unit;
+import name.abuchen.portfolio.money.CurrencySubunits;
 import name.abuchen.portfolio.money.CurrencyUnit;
 import name.abuchen.portfolio.money.ExchangeRate;
 import name.abuchen.portfolio.money.Money;
@@ -148,7 +150,6 @@ public class IBFlexStatementExtractor implements Extractor
     /**
      * Parses a date/time string using all supported formats.
      * <p/>
-     * If a timezone is present, it is dropped (not converted).
      *
      * @param dateTime
      *            the date/time string to parse
@@ -165,7 +166,7 @@ public class IBFlexStatementExtractor implements Extractor
             {
                 TemporalAccessor parsed = formatter.parseBest(dateTime, ZonedDateTime::from, LocalDateTime::from);
                 if (parsed instanceof ZonedDateTime zdt)
-                    return zdt.toLocalDateTime();
+                    return LocalDateTime.ofInstant(zdt.toInstant(), ZoneId.systemDefault());
                 return LocalDateTime.from(parsed);
             }
             catch (DateTimeParseException ignore)
@@ -194,6 +195,21 @@ public class IBFlexStatementExtractor implements Extractor
 
     private static record TransactionTaxesPair(Item transaction, Item tax)
     {
+    }
+
+    /**
+     * Key to match a dividend with its taxes. The currency is part of the key
+     * because IB may book a dividend and its withholding tax in one currency,
+     * then reverse both and rebook them in another currency. The tax refund of
+     * the reversal and the rebooked dividend then share date and security.
+     */
+    private static record DividendTaxKey(LocalDate date, Security security, String currencyCode)
+    {
+        static DividendTaxKey of(Item item)
+        {
+            return new DividendTaxKey(item.getDate().toLocalDate(), item.getSecurity(),
+                            ((AccountTransaction) item.getSubject()).getCurrencyCode());
+        }
     }
 
     public Client getClient()
@@ -354,13 +370,6 @@ public class IBFlexStatementExtractor implements Extractor
         private static final String ASSETKEY_FUTURE_OPTION = "FOP";
         private static final String ASSETKEY_WARRANTS = "WAR";
 
-        private static final Map<String, String> MINOR_TO_MAJOR_CURRENCY = Map.of(
-            "GBX", "GBP",
-            "ILA", "ILS",
-            "ZAC", "ZAR"
-        );
-        private static final BigDecimal MINOR_UNIT_RATE = new BigDecimal("0.01");
-
         private Element statement;
         private List<Exception> errors = new ArrayList<>();
         private List<Item> results = new ArrayList<>();
@@ -368,6 +377,8 @@ public class IBFlexStatementExtractor implements Extractor
         private Map<String, Account> accounts = new HashMap<>();
         private Portfolio portfolio = null;
         private Set<String> canceledTradeTransactionIds = new HashSet<>();
+        // TradeCancel row -> canceled execution of the same statement
+        private Map<Element, Element> matchedTradeCancellations = new HashMap<>();
 
         // Map to store currency conversion rates by (date, "fromCurrency-toCurrency")
         private Map<Pair<String, String>, BigDecimal> conversionRates = new HashMap<>();
@@ -437,6 +448,7 @@ public class IBFlexStatementExtractor implements Extractor
          */
         private Consumer<Element> buildAccountTransaction = element -> {
             AccountTransaction accountTransaction = new AccountTransaction();
+            boolean isDividendCorrection = false;
 
             accountTransaction.setDateTime(extractDate(element));
 
@@ -459,6 +471,18 @@ public class IBFlexStatementExtractor implements Extractor
                     break;
                 case "Dividends":
                 case "Payment In Lieu Of Dividends":
+                    // A dividend reversal is reported as a negative cash
+                    // transaction. Keep that sign, which asAmount strips, so
+                    // the correction is not presented as income. Portfolio
+                    // Performance cannot apply a correction to the original
+                    // dividend, so the item is flagged as a failure below and
+                    // the user is asked to fix the original by hand.
+                    if (asDecimal(element.getAttribute("amount")).signum() < 0)
+                    {
+                        amount = Money.of(amount.getCurrencyCode(), -amount.getAmount());
+                        isDividendCorrection = true;
+                    }
+
                     // Set the Symbol
                     if (element.getAttribute("symbol").length() > 0)
                         accountTransaction.setSecurity(this.getOrCreateSecurity(element, true));
@@ -492,6 +516,20 @@ public class IBFlexStatementExtractor implements Extractor
                     else
                         accountTransaction.setType(AccountTransaction.Type.FEES_REFUND);
                     break;
+                case "Commission Adjustments":
+                    // Correction of a commission charged on an earlier trade.
+                    // Link it to the security of that trade if it is already
+                    // known. Do not create a new security: the description
+                    // ("Refund (...)") is not a usable security name.
+                    if (element.getAttribute("symbol").length() > 0)
+                        accountTransaction.setSecurity(this.getOrCreateSecurity(element, false));
+
+                    // Positive amount are a commission refund
+                    if (Math.signum(Double.parseDouble(element.getAttribute("amount"))) == -1)
+                        accountTransaction.setType(AccountTransaction.Type.FEES);
+                    else
+                        accountTransaction.setType(AccountTransaction.Type.FEES_REFUND);
+                    break;
                 default:
                     throw new IllegalArgumentException("unsupported type '" + type + "'");
             }
@@ -517,7 +555,12 @@ public class IBFlexStatementExtractor implements Extractor
 
             // Transactions without an account-id will not be imported.
             if (!"-".equals(element.getAttribute("accountId")))
-                addItem(accountTransaction);
+            {
+                TransactionItem item = addItem(accountTransaction);
+
+                if (isDividendCorrection)
+                    item.setFailureMessage(Messages.MsgErrorCashDividendCorrectionUnmatched);
+            }
         };
 
         /**
@@ -655,12 +698,32 @@ public class IBFlexStatementExtractor implements Extractor
                             ASSETKEY_WARRANTS).contains(element.getAttribute("assetCategory")))
                 return;
 
+            // Skip executions that are canceled by a separate TradeCancel row.
+            String transactionID = element.getAttribute("transactionID");
+            if (!transactionID.isEmpty() && canceledTradeTransactionIds.contains(transactionID))
+                return;
+
             // Check if the level of detail is supported
             String lod = element.getAttribute("levelOfDetail");
             if (lod.contains("ASSET_SUMMARY")
                             || lod.contains("SYMBOL_SUMMARY")
                             || lod.contains("ORDER"))
                 return;
+
+            // A TradeCancel row whose execution is in this statement is
+            // dropped together with that execution. The cancellation does not
+            // necessarily refund the commission and taxes of the execution, so
+            // book what remains. Other TradeCancel rows are reported below as
+            // unsupported cancellation.
+            Element canceledExecution = matchedTradeCancellations.get(element);
+            if (canceledExecution != null)
+            {
+                addUnreversedCharge(canceledExecution, element, "ibCommission", "ibCommissionCurrency",
+                                AccountTransaction.Type.FEES, AccountTransaction.Type.FEES_REFUND);
+                addUnreversedCharge(canceledExecution, element, "taxes", "currency",
+                                AccountTransaction.Type.TAXES, AccountTransaction.Type.TAX_REFUND);
+                return;
+            }
 
             // Set transaction type
             String tType = element.getAttribute("buySell");
@@ -997,7 +1060,7 @@ public class IBFlexStatementExtractor implements Extractor
 
                 // Before trying accountCurrency conversion, check if toCurrency is a minor unit
                 // (e.g., GBX is minor unit of GBP). If so, convert to the major unit first.
-                String toMajorUnit = findMajorUnitCurrency(toCurrency);
+                String toMajorUnit = CurrencySubunits.getParent(toCurrency).orElse(null);
                 if (toMajorUnit != null)
                 {
                     // Convert fromCurrency -> toMajorUnit via accountCurrency
@@ -1026,7 +1089,8 @@ public class IBFlexStatementExtractor implements Extractor
                         BigDecimal toMajorUnitRate = fromRate.divide(majorUnitRate, 10, RoundingMode.HALF_DOWN);
                         // Apply minor unit conversion: toMajorUnitRate / minorUnitRate
                         // (e.g., USD->GBP / GBX->GBP = USD->GBX)
-                        BigDecimal minorUnitRate = getWellKnownFixedExchangeRate(toCurrency, toMajorUnit);
+                        BigDecimal minorUnitRate = CurrencySubunits.getExchangeRate(toCurrency, toMajorUnit)
+                                        .orElse(null);
                         if (minorUnitRate != null)
                         {
                             return toMajorUnitRate.divide(minorUnitRate, 10, RoundingMode.HALF_DOWN);
@@ -1035,12 +1099,13 @@ public class IBFlexStatementExtractor implements Extractor
                 }
 
                 // Check if fromCurrency is a minor unit (e.g., GBX -> USD)
-                String fromMajorUnit = findMajorUnitCurrency(fromCurrency);
+                String fromMajorUnit = CurrencySubunits.getParent(fromCurrency).orElse(null);
                 if (fromMajorUnit != null)
                 {
                     // First convert fromCurrency (minor) -> fromMajorUnit (major)
                     // Then convert fromMajorUnit -> toCurrency via accountCurrency
-                    BigDecimal minorToMajorRate = getWellKnownFixedExchangeRate(fromCurrency, fromMajorUnit);
+                    BigDecimal minorToMajorRate = CurrencySubunits.getExchangeRate(fromCurrency, fromMajorUnit)
+                                    .orElse(null);
                     if (minorToMajorRate != null)
                     {
                         Pair<String, String> fromKey = new Pair<>(dateStr, fromMajorUnit + "-" + accountCurrency);
@@ -1083,27 +1148,9 @@ public class IBFlexStatementExtractor implements Extractor
             }
 
             // Check if there's a fixed exchange rate (e.g. GBP/GBX)
-            BigDecimal fixedRate = getWellKnownFixedExchangeRate(fromCurrency, toCurrency);
+            BigDecimal fixedRate = CurrencySubunits.getExchangeRate(fromCurrency, toCurrency).orElse(null);
             if (fixedRate != null)
                 return fixedRate;
-
-            return null;
-        }
-
-        private String findMajorUnitCurrency(String minorUnitCurrency)
-        {
-            return MINOR_TO_MAJOR_CURRENCY.get(minorUnitCurrency);
-        }
-
-        private BigDecimal getWellKnownFixedExchangeRate(String fromCurrency, String toCurrency)
-        {
-            var majorUnit = MINOR_TO_MAJOR_CURRENCY.get(fromCurrency);
-            if (majorUnit != null && majorUnit.equals(toCurrency))
-                return MINOR_UNIT_RATE;
-
-            majorUnit = MINOR_TO_MAJOR_CURRENCY.get(toCurrency);
-            if (majorUnit != null && majorUnit.equals(fromCurrency))
-                return BigDecimal.ONE.divide(MINOR_UNIT_RATE, 10, RoundingMode.HALF_UP);
 
             return null;
         }
@@ -1144,9 +1191,20 @@ public class IBFlexStatementExtractor implements Extractor
             }
         }
 
+        /**
+         * Pairs TradeCancel rows with the execution they cancel. Only
+         * executions of the same statement are paired: if the execution came
+         * with an earlier statement, it may already be imported, and the
+         * cancellation must stay visible as unsupported so that the user can
+         * correct the existing transaction.
+         */
         private void collectCanceledTradeTransactionIds()
         {
             canceledTradeTransactionIds.clear();
+            matchedTradeCancellations.clear();
+
+            Map<String, Element> executions = new HashMap<>();
+            List<Element> cancellations = new ArrayList<>();
 
             NodeList nList = statement.getElementsByTagName("Trade");
             for (int index = 0; index < nList.getLength(); index++)
@@ -1156,13 +1214,64 @@ public class IBFlexStatementExtractor implements Extractor
                     continue;
 
                 Element element = (Element) node;
-                if (!"TradeCancel".equals(element.getAttribute("transactionType")))
+                if ("TradeCancel".equals(element.getAttribute("transactionType")))
+                {
+                    cancellations.add(element);
+                }
+                else
+                {
+                    String transactionID = element.getAttribute("transactionID");
+                    if (!transactionID.isEmpty())
+                        executions.put(transactionID, element);
+                }
+            }
+
+            for (Element cancellation : cancellations)
+            {
+                String origTransactionID = cancellation.getAttribute("origTransactionID");
+                if (origTransactionID.isEmpty() || "0".equals(origTransactionID) || "N/A".equals(origTransactionID))
                     continue;
 
-                String origTransactionID = element.getAttribute("origTransactionID");
-                if (!origTransactionID.isEmpty() && !"0".equals(origTransactionID) && !"N/A".equals(origTransactionID))
-                    canceledTradeTransactionIds.add(origTransactionID);
+                Element execution = executions.get(origTransactionID);
+                if (execution == null)
+                    continue;
+
+                canceledTradeTransactionIds.add(origTransactionID);
+                matchedTradeCancellations.put(cancellation, execution);
             }
+        }
+
+        /**
+         * Books the part of a charge (commission or taxes) of a canceled
+         * execution that its cancellation does not reverse. IBFlex reports
+         * charges as negative and refunds as positive amounts.
+         */
+        private void addUnreversedCharge(Element execution, Element cancellation, String amountAttribute,
+                        String currencyAttribute, AccountTransaction.Type chargeType,
+                        AccountTransaction.Type refundType)
+        {
+            long remainder = asSignedAmount(execution.getAttribute(amountAttribute))
+                            + asSignedAmount(cancellation.getAttribute(amountAttribute));
+            if (remainder == 0)
+                return;
+
+            AccountTransaction transaction = new AccountTransaction();
+            transaction.setType(remainder < 0 ? chargeType : refundType);
+            transaction.setDateTime(extractDate(execution));
+            transaction.setSecurity(this.getOrCreateSecurity(execution, true));
+            transaction.setMonetaryAmount(Money.of(asCurrencyCode(execution.getAttribute(currencyAttribute)),
+                            Math.abs(remainder)));
+            transaction.setNote(extractNote(execution));
+
+            addItem(transaction);
+        }
+
+        private long asSignedAmount(String value)
+        {
+            if (value.isEmpty())
+                return 0;
+            return new BigDecimal(value).multiply(Values.Amount.getBigDecimalFactor())
+                            .setScale(0, RoundingMode.HALF_UP).longValue();
         }
 
         /**
@@ -1445,18 +1554,25 @@ public class IBFlexStatementExtractor implements Extractor
     public void postProcessing(List<Item> items)
     {
         // Filter transactions by taxes treatment's
+        //
+        // Tax refunds are left out: merging one into a dividend would
+        // subtract it as a tax. They are imported as separate items.
         List<Item> taxesTreatmentList = items.stream() //
                         .filter(TransactionItem.class::isInstance)
                         .filter(i -> i.getSubject() instanceof AccountTransaction) //
-                        .filter(i -> {
-                            var type = ((AccountTransaction) i.getSubject()).getType(); //
-                            return type == AccountTransaction.Type.TAXES || type == AccountTransaction.Type.TAX_REFUND; //
-                        }) //
+                        .filter(i -> AccountTransaction.Type.TAXES //
+                                        .equals(((AccountTransaction) i.getSubject()).getType())) //
                         .toList();
 
         // Filter transactions by dividend transactions
+        //
+        // Failed items are left out: matchTransactionPair keeps one dividend
+        // per date and security and then deletes the tax item, so a flagged
+        // dividend correction sharing both with its replacement would take the
+        // tax and carry it out of the import.
         List<Item> dividendTransactionList = items.stream() //
                         .filter(TransactionItem.class::isInstance) //
+                        .filter(i -> !i.isFailure()) //
                         .filter(i -> i.getSubject() instanceof AccountTransaction) //
                         .filter(i -> AccountTransaction.Type.DIVIDENDS //
                                         .equals((((AccountTransaction) i.getSubject()).getType()))) //
@@ -1495,11 +1611,11 @@ public class IBFlexStatementExtractor implements Extractor
 
     /**
      * @formatter:off
-     * Matches transactions and taxes treatment's, ensuring unique pairs based on date and security.
+     * Matches transactions and taxes treatment's, ensuring unique pairs based on date, security and currency.
      *
-     * This method matches transactions and taxes treatment's by creating a Pair consisting of the transaction's
-     * date and security. It uses a Set called 'keys' to prevent duplicates based on these Pair keys,
-     * ensuring that the same combination of date and security is not processed multiple times.
+     * This method matches transactions and taxes treatment's by creating a key consisting of the transaction's
+     * date, security and currency. It uses a Set called 'keys' to prevent duplicates based on these keys,
+     * ensuring that the same combination of date, security and currency is not processed multiple times.
      * Duplicate transactions for the same security on the same day are avoided.
      *
      * @param transactionList      A list of transactions to be matched.
@@ -1510,13 +1626,13 @@ public class IBFlexStatementExtractor implements Extractor
     private Collection<TransactionTaxesPair> matchTransactionPair(List<Item> transactionList, List<Item> taxesTreatmentList)
     {
         // Use a Set to prevent duplicates
-        Set<Pair<LocalDate, Security>> keys = new HashSet<>();
-        Map<Pair<LocalDate, Security>, TransactionTaxesPair> pairs = new HashMap<>();
+        Set<DividendTaxKey> keys = new HashSet<>();
+        Map<DividendTaxKey, TransactionTaxesPair> pairs = new HashMap<>();
 
         // Match identified transactions and taxes treatment's
         transactionList.forEach( //
                         transaction -> {
-                            var key = new Pair<>(transaction.getDate().toLocalDate(), transaction.getSecurity());
+                            var key = DividendTaxKey.of(transaction);
 
                             // Prevent duplicates
                             if (keys.add(key))
@@ -1531,8 +1647,8 @@ public class IBFlexStatementExtractor implements Extractor
                             if (tax.getSecurity() == null)
                                 return;
 
-                            // Create a key based on the taxes treatment date and security
-                            var key = new Pair<>(tax.getDate().toLocalDate(), tax.getSecurity());
+                            // Create a key based on the taxes treatment date, security and currency
+                            var key = DividendTaxKey.of(tax);
 
                             // Retrieve the TransactionTaxesPair associated with this key, if it exists
                             var pair = pairs.get(key);

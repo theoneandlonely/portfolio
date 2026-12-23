@@ -43,6 +43,7 @@ import name.abuchen.portfolio.ui.PortfolioPlugin;
 import name.abuchen.portfolio.ui.UIConstants;
 import name.abuchen.portfolio.ui.editor.FilePathHelper;
 import name.abuchen.portfolio.ui.editor.PortfolioPart;
+import name.abuchen.portfolio.ui.util.FlatpakDocumentPortal;
 import name.abuchen.portfolio.ui.wizards.datatransfer.ImportExtractedItemsWizard;
 import name.abuchen.portfolio.ui.wizards.datatransfer.ImportWizardDialog;
 
@@ -134,6 +135,9 @@ public class ImportPDFHandler
         if (filenames.length == 0)
             return;
 
+        if (!FlatpakDocumentPortal.checkSelectedFiles(shell, fileDialog.getFilterPath(), filenames))
+            return;
+
         helper.savePath(fileDialog.getFilterPath());
 
         List<File> files = new ArrayList<>();
@@ -220,11 +224,15 @@ public class ImportPDFHandler
                 }
             });
         }
-        catch (IllegalArgumentException | InvocationTargetException | InterruptedException e)
+        catch (IllegalArgumentException | InvocationTargetException e)
         {
             PortfolioPlugin.log(e);
             String message = e.getCause() != null ? e.getCause().getMessage() : e.getMessage();
             MessageDialog.openError(shell, Messages.LabelError, message);
+        }
+        catch (InterruptedException e)
+        {
+            Thread.currentThread().interrupt();
         }
     }
 

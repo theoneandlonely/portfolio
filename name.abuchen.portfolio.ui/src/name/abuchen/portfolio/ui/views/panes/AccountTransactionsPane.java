@@ -40,7 +40,6 @@ import name.abuchen.portfolio.model.AccountTransferEntry;
 import name.abuchen.portfolio.model.Adaptor;
 import name.abuchen.portfolio.model.BuySellEntry;
 import name.abuchen.portfolio.model.Client;
-import name.abuchen.portfolio.model.CrossEntry;
 import name.abuchen.portfolio.model.PortfolioTransaction;
 import name.abuchen.portfolio.model.Transaction;
 import name.abuchen.portfolio.model.Transaction.Unit;
@@ -73,6 +72,7 @@ import name.abuchen.portfolio.ui.util.viewers.DateTimeEditingSupport;
 import name.abuchen.portfolio.ui.util.viewers.DateTimeLabelProvider;
 import name.abuchen.portfolio.ui.util.viewers.ExDateEditingSupport;
 import name.abuchen.portfolio.ui.util.viewers.MoneyColorLabelProvider;
+import name.abuchen.portfolio.ui.util.viewers.SafeTableColumnLayout;
 import name.abuchen.portfolio.ui.util.viewers.SharesLabelProvider;
 import name.abuchen.portfolio.ui.util.viewers.ShowHideColumnHelper;
 import name.abuchen.portfolio.ui.util.viewers.StringEditingSupport;
@@ -147,7 +147,7 @@ public class AccountTransactionsPane implements InformationPanePage, Modificatio
         accountMenu = new AccountContextMenu(view);
 
         Composite container = new Composite(parent, SWT.NONE);
-        TableColumnLayout layout = new TableColumnLayout();
+        TableColumnLayout layout = new SafeTableColumnLayout();
         container.setLayout(layout);
 
         transactions = new TableViewer(container, SWT.FULL_SELECTION | SWT.MULTI | SWT.VIRTUAL);
@@ -228,15 +228,8 @@ public class AccountTransactionsPane implements InformationPanePage, Modificatio
         transactionsColumns.addColumn(column);
 
         column = new Column("fees", Messages.ColumnFees, SWT.RIGHT, 80); //$NON-NLS-1$
-        Function<AccountTransaction, Money> getFees = tx -> {
-            // fees are stored with the portfolio transaction (for example
-            // purchase and sale)
-            CrossEntry entry = tx.getCrossEntry();
-            if (entry != null && entry.getCrossTransaction(tx) instanceof PortfolioTransaction)
-                return entry.getCrossTransaction(tx).getUnitSum(Unit.Type.FEE);
-
-            return tx.getUnitSum(Unit.Type.FEE);
-        };
+        Function<AccountTransaction, Money> getFees = tx -> BuySellEntry.portfolioTransactionOrSelf(tx)
+                        .getUnitSum(Unit.Type.FEE);
         column.setLabelProvider(new ColumnLabelProvider()
         {
             @Override
@@ -256,15 +249,8 @@ public class AccountTransactionsPane implements InformationPanePage, Modificatio
         transactionsColumns.addColumn(column);
 
         column = new Column("taxes", Messages.ColumnTaxes, SWT.RIGHT, 80); //$NON-NLS-1$
-        Function<AccountTransaction, Money> getTaxes = tx -> {
-            // taxes are stored with the portfolio transaction (for example
-            // purchase and sale)
-            CrossEntry entry = tx.getCrossEntry();
-            if (entry != null && entry.getCrossTransaction(tx) instanceof PortfolioTransaction)
-                return entry.getCrossTransaction(tx).getUnitSum(Unit.Type.TAX);
-
-            return tx.getUnitSum(Unit.Type.TAX);
-        };
+        Function<AccountTransaction, Money> getTaxes = tx -> BuySellEntry.portfolioTransactionOrSelf(tx)
+                        .getUnitSum(Unit.Type.TAX);
         column.setLabelProvider(new ColumnLabelProvider()
         {
             @Override
@@ -433,6 +419,10 @@ public class AccountTransactionsPane implements InformationPanePage, Modificatio
         });
         new TransactionOwnerListEditingSupport(client, TransactionOwnerListEditingSupport.EditMode.CROSSOWNER)
                         .addListener(this).attachTo(column);
+        ColumnViewerSorter.createIgnoreCase(e -> {
+            var t = (AccountTransaction) e;
+            return t.getCrossEntry() != null ? t.getCrossEntry().getCrossOwner(t).toString() : null;
+        }).attachTo(column);
         transactionsColumns.addColumn(column);
 
         column = new NoteColumn("8"); //$NON-NLS-1$

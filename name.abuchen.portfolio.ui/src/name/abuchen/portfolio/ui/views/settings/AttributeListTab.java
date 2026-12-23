@@ -22,6 +22,7 @@ import org.eclipse.swt.widgets.Composite;
 
 import name.abuchen.portfolio.model.Account;
 import name.abuchen.portfolio.model.Attributable;
+import name.abuchen.portfolio.model.AttributeFieldType;
 import name.abuchen.portfolio.model.AttributeType;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.ClientSettings;
@@ -39,6 +40,7 @@ import name.abuchen.portfolio.ui.util.viewers.Column;
 import name.abuchen.portfolio.ui.util.viewers.ColumnEditingSupport;
 import name.abuchen.portfolio.ui.util.viewers.ColumnEditingSupport.ModificationListener;
 import name.abuchen.portfolio.ui.util.viewers.CopyPasteSupport;
+import name.abuchen.portfolio.ui.util.viewers.SafeTableColumnLayout;
 import name.abuchen.portfolio.ui.util.viewers.ShowHideColumnHelper;
 import name.abuchen.portfolio.ui.util.viewers.StringEditingSupport;
 import name.abuchen.portfolio.ui.views.AbstractTabbedView;
@@ -111,7 +113,7 @@ public class AttributeListTab implements AbstractTabbedView.Tab, ModificationLis
                 if (!fieldType.supports(mode.getType()))
                     continue;
 
-                menuListener.add(new Action(fieldType.toString())
+                menuListener.add(new Action(AttributeFieldTypeLabels.label(fieldType))
                 {
                     @Override
                     public void run()
@@ -140,7 +142,7 @@ public class AttributeListTab implements AbstractTabbedView.Tab, ModificationLis
     {
 
         Composite container = new Composite(parent, SWT.NONE);
-        TableColumnLayout layout = new TableColumnLayout();
+        TableColumnLayout layout = new SafeTableColumnLayout();
         container.setLayout(layout);
 
         tableViewer = new TableViewer(container, SWT.FULL_SELECTION | SWT.MULTI);
@@ -218,7 +220,7 @@ public class AttributeListTab implements AbstractTabbedView.Tab, ModificationLis
             @Override
             public String getText(Object element)
             {
-                return AttributeFieldType.of((AttributeType) element).toString();
+                return AttributeFieldTypeLabels.label(AttributeFieldType.of((AttributeType) element));
             }
         });
         support.addColumn(column);

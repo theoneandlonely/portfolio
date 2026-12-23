@@ -254,7 +254,7 @@ public class ClientFactory
             // wrap with zip output stream
             try (ZipOutputStream zipout = new ZipOutputStream(output))
             {
-                zipout.setLevel(Deflater.BEST_COMPRESSION);
+                zipout.setLevel(compressionLevel(body));
 
                 String name = body instanceof ProtobufWriter ? "data.portfolio" : "data.xml"; //$NON-NLS-1$ //$NON-NLS-2$
 
@@ -456,7 +456,7 @@ public class ClientFactory
                     // wrap with zip output stream
                     try (ZipOutputStream zipout = new ZipOutputStream(encrypted))
                     {
-                        zipout.setLevel(Deflater.BEST_COMPRESSION);
+                        zipout.setLevel(compressionLevel(body));
                         zipout.putNextEntry(new ZipEntry("data")); //$NON-NLS-1$
 
                         body.save(client, zipout);
@@ -477,6 +477,13 @@ public class ClientFactory
             SecretKey tmp = factory.generateSecret(spec);
             return new SecretKeySpec(tmp.getEncoded(), AES);
         }
+    }
+
+    private static int compressionLevel(ClientPersister body)
+    {
+        // levels above 4 make the binary format barely smaller but are several
+        // times slower; XML still compresses noticeably better at level 9
+        return body instanceof ProtobufWriter ? 4 : Deflater.BEST_COMPRESSION;
     }
 
     private static XStream xstreamReader;

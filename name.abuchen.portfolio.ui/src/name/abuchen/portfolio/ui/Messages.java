@@ -18,6 +18,12 @@ public class Messages extends NLS
     public static String AccountMenuImportPDF;
     public static String AccountMenuTransfer;
     public static String AccountMenuTroubleshootBalanceDiscrepancy;
+    public static String ApiAccessBtnAllowAlways;
+    public static String ApiAccessBtnAllowSession;
+    public static String ApiAccessBtnDecline;
+    public static String ApiAccessDialogMsg;
+    public static String ApiAccessDialogTitle;
+    public static String ApiAccessMsgNoFilesEnabled;
     public static String AttributeSettings;
     public static String AttributeSettings_LimitPrice_ColorSettings;
     public static String AttributeSettings_LimitPrice_ColorSettings_LimitExceededNegatively;
@@ -431,6 +437,7 @@ public class Messages extends NLS
     public static String EditWizardMasterDataMsgDuplicateClassification;
     public static String EditWizardMasterDataMsgWeightEqualsZero;
     public static String EditWizardMasterDataMsgWeightNot100Percent;
+    public static String EditWizardMasterDataSelectClassification;
     public static String EditWizardMasterDataTitle;
     public static String EditWizardMasterDataUnlink;
     public static String EditWizardMasterDataUnlink_ToolTip;
@@ -990,6 +997,7 @@ public class Messages extends NLS
     public static String LabelViewTaxonomyDefinition;
     public static String LabelViewTreeMap;
     public static String LabelVolatility;
+    public static String LabelVolatilityAnnualized;
     public static String LabelWatchlist;
     public static String LabelWeeksAgo;
     public static String LabelWithoutClassification;
@@ -1144,6 +1152,7 @@ public class Messages extends NLS
     public static String MsgErrorExchangeMissing;
     public static String MsgErrorMinimumHeightRequired;
     public static String MsgErrorMissingQuandlCode;
+    public static String MsgErrorMultipleFilesFlatpak;
     public static String MsgErrorNotAValidDate;
     public static String MsgErrorOpeningFile;
     public static String MsgErrorPortfolioNotExist;
@@ -1184,6 +1193,7 @@ public class Messages extends NLS
     public static String MsgPreviousStockSplit;
     public static String MsgRateLimitExceeded;
     public static String MsgRateLimitExceededAndRetrying;
+    public static String MsgRestApiServerStarted;
     public static String MsgRestartRequiredAfterGUIReset;
     public static String MsgRestartRequiredAfterUpdate;
     public static String MsgSecurityHasNoQuotes;
@@ -1298,6 +1308,8 @@ public class Messages extends NLS
     public static String PrefLabelProxyHost;
     public static String PrefLabelProxyPort;
     public static String PrefLabelQuoteDigits;
+    public static String PrefLabelRestApiEnable;
+    public static String PrefLabelRestApiPort;
     public static String PrefLabelSharesDigits;
     public static String PrefLabelUseIndirectQuotation;
     public static String PrefLabelUseSWTChartLibrary;
@@ -1306,6 +1318,16 @@ public class Messages extends NLS
     public static String PrefMsgCalendar;
     public static String PrefMsgConfigureUpdates;
     public static String PrefMsgLanguageConfig;
+    public static String PrefMsgRestApiClientNotPersisted;
+    public static String PrefMsgRestApiConnectorSettings;
+    public static String PrefMsgRestApiEnterClientName;
+    public static String PrefMsgRestApiInvalidPort;
+    public static String PrefMsgRestApiRejectedInvalidToken;
+    public static String PrefMsgRestApiRejectedNoBearerScheme;
+    public static String PrefMsgRestApiRejectedNoToken;
+    public static String PrefMsgRestApiRevokeNotPersisted;
+    public static String PrefMsgRestApiTokenShownOnce;
+    public static String PrefMsgRestApiUnsavedFiles;
     public static String PrefMyDividends24APIKey;
     public static String PrefNoteIndirectQuotation;
     public static String PrefNoteStoreSettingsNextToFile;
@@ -1314,6 +1336,20 @@ public class Messages extends NLS
     public static String PrefPrefixSecurityName;
     public static String PrefQuandlAPIKey;
     public static String PrefRelativeBackupDirectoryName;
+    public static String PrefRestApiBtnAddClient;
+    public static String PrefRestApiBtnRevoke;
+    public static String PrefRestApiColumnAlias;
+    public static String PrefRestApiColumnClient;
+    public static String PrefRestApiColumnCreated;
+    public static String PrefRestApiColumnFile;
+    public static String PrefRestApiColumnLastUsed;
+    public static String PrefRestApiLabelAuthorizationHeader;
+    public static String PrefRestApiLabelClients;
+    public static String PrefRestApiLabelMcpUrl;
+    public static String PrefRestApiLabelSession;
+    public static String PrefRestApiLabelToken;
+    public static String PrefRestApiLabelUnidentifiedClient;
+    public static String PrefRestApiTitleNewToken;
     public static String PrefStoreSettingsNextToFile;
     public static String PrefTitle;
     public static String PrefTitleAlphaVantage;
@@ -1336,6 +1372,7 @@ public class Messages extends NLS
     public static String PrefTitlePresentation;
     public static String PrefTitleProxy;
     public static String PrefTitleQuandl;
+    public static String PrefTitleRestApi;
     public static String PrefTitleSifting;
     public static String PrefTitleTwelveData;
     public static String PrefTwelveDataAPIKey;
@@ -1516,6 +1553,7 @@ public class Messages extends NLS
     public static String TooltipSharpeRatio;
     public static String TooltipTurnoverRate;
     public static String TooltipVolatility;
+    public static String TooltipVolatilityAnnualized;
     public static String TransactionFilter;
     public static String TransactionFilterBuy;
     public static String TransactionFilterBuyAndSell;
@@ -1532,7 +1570,6 @@ public class Messages extends NLS
     public static String TransactionFilterTaxes;
     public static String TransactionFilterTransfers;
     public static String Url;
-    public static String MsgWarningWayland;
     public static String ValueColorSchemeAsia;
     public static String ValueColorSchemeBlueOrange;
     public static String ValueColorSchemeStandard;

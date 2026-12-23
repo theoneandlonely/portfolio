@@ -70,6 +70,7 @@ import name.abuchen.portfolio.ui.util.ClientFilterMenu;
 import name.abuchen.portfolio.ui.util.DropDown;
 import name.abuchen.portfolio.ui.util.LogoManager;
 import name.abuchen.portfolio.ui.util.SimpleAction;
+import name.abuchen.portfolio.ui.util.TimeMachineDropDown;
 import name.abuchen.portfolio.ui.util.TreeViewerCSVExporter;
 import name.abuchen.portfolio.ui.util.swt.StyledLabel;
 import name.abuchen.portfolio.ui.util.viewers.Column;
@@ -78,6 +79,7 @@ import name.abuchen.portfolio.ui.util.viewers.ColumnEditingSupport.ModificationL
 import name.abuchen.portfolio.ui.util.viewers.ColumnViewerSorter;
 import name.abuchen.portfolio.ui.util.viewers.CopyPasteSupport;
 import name.abuchen.portfolio.ui.util.viewers.LocaleSenstiveViewerComparator;
+import name.abuchen.portfolio.ui.util.viewers.SafeTreeColumnLayout;
 import name.abuchen.portfolio.ui.util.viewers.ShowHideColumnHelper;
 import name.abuchen.portfolio.ui.util.viewers.StringEditingSupport;
 import name.abuchen.portfolio.ui.util.viewers.ValueEditingSupport;
@@ -275,7 +277,7 @@ public class GroupedAccountsListView extends AbstractFinanceView implements Modi
 
         Composite container = new Composite(parentComposite, SWT.NONE);
         GridDataFactory.fillDefaults().grab(true, true).applyTo(container);
-        TreeColumnLayout layout = new TreeColumnLayout();
+        TreeColumnLayout layout = new SafeTreeColumnLayout();
         container.setLayout(layout);
 
         groupedAccounts = new TreeViewer(container, SWT.FULL_SELECTION);
@@ -643,8 +645,10 @@ public class GroupedAccountsListView extends AbstractFinanceView implements Modi
     protected void addPanePages(List<InformationPanePage> pages)
     {
         super.addPanePages(pages);
-        pages.add(make(StatementOfAssetsPane.class));
+        var timeMachine = new TimeMachineDropDown(date -> onInformationPaneRecalculationNeeded());
+
+        pages.add(make(StatementOfAssetsPane.class, timeMachine));
         pages.add(make(GroupedAccountBalancePane.class));
-        pages.add(make(PortfolioHoldingsPane.class));
+        pages.add(make(PortfolioHoldingsPane.class, timeMachine));
     }
 }
